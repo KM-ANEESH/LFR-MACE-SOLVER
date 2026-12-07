@@ -1,0 +1,7 @@
+# Build outputs: rebuild from source and record the flashed .hex checksum instead.
+LFR+MACE SOLVER/code/build/
+# CAD export cache and Python bytecode
+LFR+MACE SOLVER/design/Pitlane/.cache/
+__pycache__/
+# AutoCAD automatic backups
+*.bak

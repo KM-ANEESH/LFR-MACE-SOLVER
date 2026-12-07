@@ -17,16 +17,32 @@ void advance(unsigned ms) {
 void surface(uint8_t mask) {
   for(unsigned i=0;i<8;++i) adc[inputPins[reverseArray ? 7-i : i]]=(mask&(1u<<i))?100:900;
 }
+// Junctions and the finish are ignored for postTurnBlankMs after a start or turn.
+void clearBlanking() {
+  if (state==Follow && clockMs-stateAt<postTurnBlankMs) {
+    surface(0x18); advance(postTurnBlankMs-(clockMs-stateAt));
+  }
+  // On replay, look-ahead also ignores junctions over the first part of a known leg.
+  if (state==Follow && replay && useLookAhead && legCmValid && stepIndex<CourseMap::capacity) {
+    uint32_t blankCm=std::min<uint32_t>(uint32_t(legCm[stepIndex])*2/5,8);
+    surface(0x18);
+    for (unsigned ms=0; legDutyMs<int32_t(blankCm*dutyMsPerCm); ++ms) { assert(ms<2000); advance(1); }
+  }
+}
 void finishOnSquare() {
+  clearBlanking();
   surface(0xff);
   advance(finishMs+30);
   assert(state==Parking && digital[red] && digital[standby]);
   advance(finishTravelMs);
 }
+// A start tap takes effect startDelayMs after release; waiting here keeps the
+// rest of the tests independent of that delay.
 void tap(unsigned duration=40) {
-  digital[button]=LOW; advance(duration); digital[button]=HIGH; advance(30);
+  digital[button]=LOW; advance(duration); digital[button]=HIGH; advance(30+startDelayMs);
 }
 void passJunction(uint8_t incoming,uint8_t outgoing) {
+  clearBlanking();
   surface(incoming); advance(25);
   assert(state==Probe);
   surface(outgoing); advance(probeMs);
@@ -37,8 +53,71 @@ void takeTurn() {
   surface(0x18); advance(settleMs+10);
   assert(state==Follow);
 }
+void testDoubleTapFromStart() {
+  // After a checkpoint explore the LED says the next single tap is another checkpoint run.
+  assert(dryInterrupted && statusLight(clockMs)==(clockMs%250<125));
+  surface(0x18);
+  tap(); tap();                                       // second tap inside doubleTapMs
+  assert(state==Follow && !replay && mapActive && !dryInterrupted);
+  finishOnSquare();
+  assert(state==Finished && routeValid && digital[red]);
+  assert(statusLight(clockMs));                       // steady: next tap replays
+}
+void testParkingAndRecalibration() {
+  tap(5050);                                          // new maze: clears the route
+  surface(255); tap(); surface(0); tap();
+  assert(state==Idle && !routeValid && !dryInterrupted);
+  assert(statusLight(clockMs)==(clockMs%1000<500));   // slow blink: next tap = dry run
+  surface(0x18); tap();
+  assert(state==Follow && !replay);
+  clearBlanking(); surface(0xff); advance(finishMs+30);
+  assert(state==Parking && digital[red]);
+  surface(0x07); advance(settleMs+5);                 // drifted over the box's side edge
+  assert(state==Finished && digital[red] && routeValid);
+  // A plain recalibration keeps the learned route, and the hold is visible on the LED.
+  digital[button]=LOW; advance(recalHoldMs+50);
+  assert(statusLight(clockMs));
+  advance(wipeHoldMs-recalHoldMs);
+  assert(statusLight(clockMs)==(clockMs%100<50));
+  digital[button]=HIGH; advance(30);
+  assert(state==WhiteSample && wipeOnCal);
+  tap(2050);                                          // changed mind: 2 s hold, keep route
+  assert(state==WhiteSample && !wipeOnCal);
+  surface(255); tap(); surface(0); tap();
+  assert(state==Idle && routeValid);
+  setup(); assert(routeValid);
+  // A button stop while parking keeps the finish LED lit.
+  surface(0x18); tap(); assert(replay);
+  clearBlanking(); surface(0xff); advance(finishMs+30); assert(state==Parking);
+  digital[button]=LOW; advance(30);
+  assert(state==Fault && digital[red] && !digital[standby]);
+  digital[button]=HIGH; advance(30);
+}
+void testControlDetails() {
+  // Saturation keeps the full steering difference instead of clipping one wheel.
+  steer(245,40); assert(pwm[5]==255 && pwm[6]==175);
+  halt();
+  tap(5050); surface(255); tap(); surface(0); tap();
+  surface(0x18); tap(); clearBlanking();
+  assert(state==Follow && !replay);
+  // A gap shorter than deadEndCm (a tape joint) is not a dead end.
+  surface(0); advance(deadEndMs-15); surface(0x18); advance(20);
+  assert(state==Follow && route.length==0);
+  // One noisy off-centre tick does not reset the speed ramp.
+  advance(straightRampMs+20); assert(pwm[5]==learnStraightPWM);
+  surface(0x30); advance(tickMs); surface(0x18); advance(tickMs);
+  assert(straightSince!=0);
+  // Line lost off the right: arc toward it, then pivot right, then give up.
+  surface(0x80); advance(20); surface(0); advance(lineRecoveryMs+20);
+  assert(state==Follow && digital[7]==1 && digital[10]==1 && pwm[5]==pivotPWM);
+  surface(0x18); advance(20);
+  assert(state==Follow);                              // reacquired during the search
+  surface(0x80); advance(20); surface(0); advance(lineRecoveryMs+lineSearchMs+20);
+  assert(state==Fault);
+  digital[button]=HIGH;
+}
 void testStraightReplay() {
-  tap(2050);
+  tap(5050);
   assert(state==WhiteSample);
   surface(0xff); tap();
   surface(0); tap();
@@ -52,10 +131,10 @@ void testStraightReplay() {
   channel=480; assert(sense().mask==0);
   surface(0x18); tap(); advance(straightRampMs+100);
   assert(!replay && mapActive && pwm[5]==learnStraightPWM && pwm[6]==learnStraightPWM);
-  surface(0x30); advance(tickMs*2);
+  surface(0x30); advance(tickMs*(straightMissTicks+1));   // sustained offset ends the ramp
   assert(pwm[5]>pwm[6] && pwm[5]+pwm[6]<=2*learnPWM);
   surface(0x80); advance(25);
-  surface(0); advance(deadEndMs+15);
+  surface(0); advance(lineRecoveryMs-15);
   assert(state==Follow && pwm[5]>pwm[6] && route.length==0);
   surface(0x18); advance(650);
   passJunction(0xff,0x18); // a brief cross, not the finish
@@ -92,7 +171,7 @@ void approach(int cm,uint8_t sides,bool straight) {
   for (unsigned ms=0;state==Probe;++ms) { assert(ms<probeMs+20); advance(1); }
 }
 void testLearnedLoop() {
-  tap(2050);
+  tap(5050);
   surface(255); tap(); surface(0); tap();
   surface(0x18); tap();
   approach(40,0x1f,true);                          // fork, explore straight
@@ -119,10 +198,15 @@ void testLearnedLoop() {
   surface(0x18); advance(1300);
   finishOnSquare();
   assert(state==Finished && digital[red] && !digital[standby]);
-  surface(0x18); tap();
+  // With arcs, a wide patch where a turn is due is taken as the junction. With the
+  // SAFE jumper (no arcs, slower replay) it is a premature finish and faults.
+  digital[safeJumperPin]=LOW;
+  surface(0x18); tap(); clearBlanking();
+  assert(replay && !arcsOn && runReplayStraightPWM==safeReplayStraightPWM);
   surface(0xff); advance(finishMs+30);
   assert(state==Fault && !digital[red] && !digital[standby] && routeValid);
-  tap(2050);
+  digital[safeJumperPin]=HIGH;
+  tap(5050);
   surface(255); tap(); surface(0); tap();
   surface(0x18); tap(); advance(250);
   surface(0xff); advance(finishMs+30);
@@ -180,10 +264,17 @@ int main() {
   surface(0x18); tap(); surface(0); advance(deadEndMs+15);
   assert(state==Pivot && turning==Back);
   advance(turnTimeoutMs+10); assert(state==Fault && !digital[standby]);
-  surface(0x18); tap(); finishOnSquare();
+  assert(dryInterrupted);
+  surface(0x18); tap(); assert(state==Fault);         // waiting for a possible second tap
+  advance(doubleTapMs+5);
+  assert(state==Follow && !replay && mapActive);      // checkpoint explore still maps
+  finishOnSquare();
   assert(state==Finished && !routeValid); // A checkpoint suffix must never replace a full route.
+  testDoubleTapFromStart();
   testStraightReplay();
   testLearnedLoop();
+  testParkingAndRecalibration();
+  testControlDetails();
   testStorageCompatibility();
-  puts("PASS: calibration, steering, speed ramp, junctions, U-turn past a side line, loop shortcut after power cycle, fast straight replay, finish, restart, timeout, packed and legacy EEPROM");
+  puts("PASS: calibration, steering, speed ramp, junctions, U-turn past a side line, loop shortcut after power cycle, fast straight replay, finish, restart, timeout, packed and legacy EEPROM, checkpoint/double-tap restarts, recalibration keeps route, parking drift, LED patterns, SAFE jumper, steering saturation, tape-joint gaps, line search");
 }

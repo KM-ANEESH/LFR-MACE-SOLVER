@@ -71,5 +71,5 @@ Add these seven jumper wires one at a time.
 ## 5. Add the start button and red light
 
 - **Start button:** Use a normally open pushbutton. Connect one contact to Nano **D2** and the other to **GND**. If the button has four legs, use continuity mode with power unplugged. Pick two legs that connect **only while you hold it down**.
-- **Red finish light:** Wire **D12 → 330 Ω resistor → long leg of the red LED**. Connect the short leg to **GND**. The resistor limits current. If the LED leads are trimmed equal, the flat edge of a typical round LED marks the short-leg side. Use the competition sketch to test the finish light.
+- **Red finish light:** Wire **D12 → 220 Ω resistor → long leg of the red LED**. Connect the short leg to **GND**. The resistor limits current. If the LED leads are trimmed equal, the flat edge of a typical round LED marks the short-leg side. Use the competition sketch to test the finish light.
 - **Test the start button with the wheels raised:** In the commissioning sketch, after capturing both surfaces, send **`f`** and tap the button to start following. Send **`x`** or tap the button again to stop. Use the [competition sketch instructions](../../code/README.md#track-procedure) for maze learning and finish-light behaviour after the bench tests pass.

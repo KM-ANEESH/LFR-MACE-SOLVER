@@ -52,6 +52,14 @@ Arena example() {
            {30,21},{30,31},{31,32},{31,33},{28,34},{34,35},{35,36},{36,37}}};
 }
 
+// Hidden shortcut: straight-first exploration reaches the box by a 250 cm route
+// while a 150 cm route through J's other exit stays unexplored.
+Arena shortcut() {
+  //            S          J          A          B          K          L          D          G (box)
+  return {{{200,100},{170,100},{100,100},{100,160},{150,160},{170,130},{150,130},{190,160}},
+          {{0,1},{1,2},{2,3},{3,4},{4,7},{1,5},{5,6},{6,4}}};
+}
+
 int routeLength(const Arena &arena,const Route &route) {
   int h=arena.direction(0,1), u=0, length=0;
   unsigned step=0;
@@ -81,13 +89,16 @@ int referenceLength(const Arena &arena,const std::vector<std::array<int,4>> &kno
   return dist.back();
 }
 
-void sampleRun(bool noisy) {
+enum Noise { Ideal, OneCm, Skewed };
+void sampleRun(Noise noise) {
+  const bool noisy=noise!=Ideal;
   Arena arena=example();
   auto seen=arena.links;
   for(auto &ports:seen) ports.fill(-1);
   CourseMap map;
   map.reset();
-  int u=0,h=arena.direction(0,1),dryLength=0,legs=0,turns=0,backs=0;
+  int u=0,h=arena.direction(0,1),dryLength=0,legs=0,turns=0,backs=0,dropped=0;
+  std::vector<int> visits(arena.sites.size(),0);
   const int goal=int(arena.sites.size()-1);
   while (u!=goal) {
     assert(++legs<200);
@@ -99,8 +110,18 @@ void sampleRun(bool noisy) {
     seen[v][(h+2)%4]=u;
     u=v;
     // Repeatable +/- 1 cm perturbation includes visits from opposite directions.
-    int estimated=length+(noisy ? legs%3-1 : 0);
-    assert(map.arrive(arena.exits(u,h),estimated,u==goal));
+    int estimated=length+(noise==OneCm ? legs%3-1 : 0);
+    uint8_t exits=arena.exits(u,h);
+    if (noise==Skewed) {
+      // Wheel/battery error: east-west legs read 6% long, north-south 4% short.
+      estimated=int(length*(h%2 ? 1.06 : 0.96)+0.5);
+      // Every other revisit misses one side exit that is already known.
+      if (++visits[u]>1 && visits[u]%2==0) {
+        for (uint8_t side : {uint8_t(1U<<Left),uint8_t(1U<<Right)})
+          if (exits & side) { exits&=~side; ++dropped; break; }
+      }
+    }
+    assert(map.arrive(exits,estimated,u==goal));
     if (u!=goal) {
       Turn move;
       assert(map.explore(move));
@@ -114,9 +135,49 @@ void sampleRun(bool noisy) {
   assert(map.plan(route,true));
   int length=routeLength(arena,route), bestSeen=referenceLength(arena,seen);
   if (!noisy) assert(length==bestSeen);
-  printf("Figure 1 (%s): dry %d cm, %d legs, %d quarter turns, %d reversals; replay %d cm, %u decisions; shortest seen %d cm; full-map optimum %d cm\n",
-         noisy?"perturbed":"ideal",dryLength,legs,turns,backs,length,unsigned(route.length),bestSeen,
+  if (noise==Skewed) assert(length==bestSeen && dropped>0);
+  printf("Figure 1 (%s): dry %d cm, %d legs, %d quarter turns, %d reversals, %d exits missed; replay %d cm, %u decisions; shortest seen %d cm; full-map optimum %d cm\n",
+         noise==Ideal?"ideal":noise==OneCm?"+/-1 cm":"6%/-4% skew",dryLength,legs,turns,backs,dropped,length,unsigned(route.length),bestSeen,
          referenceLength(arena,arena.links));
+}
+
+// Map-level explore-after-finish: at the first box arrival the bot U-turns and
+// explores only exits that could still beat the best known route.
+void exploreAfterFinish() {
+  Arena arena=shortcut();
+  CourseMap map;
+  map.reset();
+  int u=0,h=arena.direction(0,1),dryLength=0,boxVisits=0,firstBest=0;
+  const int goal=int(arena.sites.size()-1);
+  for (int legs=0;;++legs) {
+    assert(legs<100);
+    int v=arena.links[u][h];
+    assert(v>=0);
+    dryLength+=arena.length(u,v);
+    u=v;
+    assert(map.arrive(arena.exits(u,h),arena.length(arena.links[u][(h+2)%4],u),u==goal));
+    if (u==goal) {
+      ++boxVisits;
+      Route best;
+      assert(map.atGoal() && map.plan(best,true));
+      if (boxVisits==1) {
+        firstBest=routeLength(arena,best);
+        assert(firstBest==250 && map.worthExploring());
+        map.depart(Back);
+        h=(h+2)%4;
+        continue;
+      }
+      assert(routeLength(arena,best)==150 && !map.worthExploring());
+      break;
+    }
+    Turn move;
+    assert(map.explore(move));
+    map.depart(move);
+    h=(h+move)%4;
+  }
+  // With the time budget spent, the bot heads straight back to the box.
+  printf("Explore after finish: first route %d cm, final 150 cm, dry %d cm, %d box visits\n",
+         firstBest,dryLength,boxVisits);
 }
 
 void distanceVersusTime(bool equalLength) {
@@ -146,7 +207,25 @@ void rejectedObservation() {
   map.reset();
   assert(map.arrive(1U<<Straight,30));
   map.depart(Back);
-  assert(!map.arrive(1U<<Left,30)); // start has only the return exit
+  // An exit missed on the first pass is merged, not treated as a contradiction.
+  Turn move;
+  assert(map.arrive(1U<<Left,30) && map.explore(move) && move==Left);
+  // A dead end ending right beside a mapped junction is a new node, not a revisit.
+  map.reset();
+  assert(map.arrive((1U<<Straight)|(1U<<Left)|(1U<<Right),30)); // cross A at (0,30)
+  map.depart(Left);
+  assert(map.arrive(1U<<Left,20));                   // corner at (-20,30), turning south
+  map.depart(Left);
+  assert(map.arrive(1U<<Left,20));                   // corner at (-20,10), turning east
+  map.depart(Left);
+  // Dead end at (-2,10): within tolerance of the start's unlinked west side.
+  assert(map.arrive(0,18));
+  assert(map.explore(move) && move==Back);           // merged into the start, it would turn Left
+  // A known corridor whose length disagrees badly still invalidates the map.
+  map.reset();
+  assert(map.arrive(1U<<Straight,30));
+  map.depart(Back);
+  assert(!map.arrive(0,60));
   map.reset();
   for(unsigned i=1;i<CourseMap::capacity;++i) assert(map.arrive(1U<<Straight,12));
   assert(!map.arrive(1U<<Straight,12));
@@ -186,7 +265,8 @@ struct TrackRun {
     return int(900-800*white);
   }
   void tick() {
-    constexpr double dt=5, trackCm=10.8, opticalLeadCm=6.6, pitchCm=1.0;
+    // Pitlane CAD: 112 mm wheel track, 66 mm optical lead, 11.8 mm optical pitch.
+    constexpr double dt=5, trackCm=11.2, opticalLeadCm=6.6, pitchCm=1.18;
     constexpr double nominalDutyMsPerCm=4200.0; // independent, ideal motor model
     double dl=0,dr=0;
     if (digital[standby]) {
@@ -210,7 +290,7 @@ struct TrackRun {
     digital[button]=LOW;
     for(int i=0;i<8;++i) { clockMs+=5; loop(); }
     digital[button]=HIGH;
-    for(int i=0;i<8;++i) { clockMs+=5; loop(); }
+    for(unsigned i=0;i<8+startDelayMs/5;++i) { clockMs+=5; loop(); }
   }
   void lap() {
     place();
@@ -221,13 +301,31 @@ struct TrackRun {
            leftFactor,rightFactor,replay?"replay":"dry",(clockMs-startedAt)/1000.0,travel/100,x,y);
     fflush(stdout);
     assert(state==Finished && digital[red] && !digital[standby] && routeValid);
-    for (double forward : {-5.4,7.4}) for (double lateral : {-6.15,6.15}) {
+    for (double forward : {-6.7,7.4}) for (double lateral : {-6.15,6.15}) {  // CAD deck tail / nose
       double cornerX=x+forward*std::cos(angle)-lateral*std::sin(angle);
       double cornerY=y+forward*std::sin(angle)+lateral*std::cos(angle);
       assert(cornerX>=goal.x && cornerX<=goal.x+40 && std::abs(cornerY-goal.y)<=20);
     }
   }
 };
+void driveArena(const Arena &arena,double leftScale,double rightScale,bool explore,int expectCm) {
+  TrackRun car(arena,leftScale,rightScale);
+  EEPROM.mem.fill(0xff);
+  setup();
+  digital[exploreJumperPin]=explore ? LOW : HIGH;
+  for(int i=0;i<8;++i) adc[A0+i]=100;
+  car.buttonTap();
+  for(int i=0;i<8;++i) adc[A0+i]=900;
+  car.buttonTap();
+  assert(state==Idle);
+  car.lap();
+  assert(clockMs-startedAt<=dryPracticeTargetMs);
+  printf("  %s: saved route %d cm\n",explore?"explore jumper":"no jumper",routeLength(arena,route));
+  assert(routeLength(arena,route)==expectCm);
+  setup();
+  digital[exploreJumperPin]=HIGH;
+  car.lap();
+}
 void driveFigureOne(double leftScale,double rightScale) {
   auto arena=example();
   TrackRun car(arena,leftScale,rightScale);
@@ -247,11 +345,20 @@ void driveFigureOne(double leftScale,double rightScale) {
 }
 
 int main() {
-  sampleRun(false);
-  sampleRun(true);
+  sampleRun(Ideal);
+  sampleRun(OneCm);
+  sampleRun(Skewed);
   distanceVersusTime(false);
   distanceVersusTime(true);
   rejectedObservation();
+  exploreAfterFinish();
   driveFigureOne(1,1);
   driveFigureOne(0.90,0.92);
+  puts("Hidden-shortcut arena, full drive:");
+  driveArena(shortcut(),1,1,false,250);
+  driveArena(shortcut(),1,1,true,150);
+  driveArena(shortcut(),0.90,0.92,true,150);
+  // Explore jumper on the sample arena: still the optimum.
+  puts("Figure 1 with explore jumper:");
+  driveArena(example(),1,1,true,658);
 }

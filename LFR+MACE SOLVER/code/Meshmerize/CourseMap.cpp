@@ -23,6 +23,7 @@ void CourseMap::addNode(int16_t x, int16_t y, uint8_t exits) {
 
 void CourseMap::reset() {
   count = current = heading = 0;
+  goal = unknown;
   addNode(0, 0, 1U << Straight);
 }
 
@@ -37,35 +38,53 @@ bool CourseMap::arrive(uint8_t exits, uint16_t length, bool finish) {
   uint8_t dest = from.next[heading];
   if (dest != unknown) {
     // Returning down a known corridor is a stronger fix than dead reckoning.
-    if (finish || nodes[dest].exits != ports || nodes[dest].next[reverse] != current ||
+    // A length far from the stored one means a junction was missed or invented.
+    if ((finish && dest != goal) || (!finish && dest == goal) || nodes[dest].next[reverse] != current ||
         difference(length, from.cm[heading]) > nearJunctionCm + from.cm[heading]/4U)
       return false;
+    // A side exit missed on one pass is still an exit, so exits only accumulate.
+    nodes[dest].exits |= ports;
     length = (length + from.cm[heading] + 1U)/2;
   } else {
+    if (finish && goal != unknown) return false;   // one box, reached by one corridor
     const int16_t x = from.x + dx[heading]*int(length);
     const int16_t y = from.y + dy[heading]*int(length);
-    // Close a loop only at one compatible junction. A conflicting nearby
-    // observation invalidates the map rather than fabricating a shortcut.
-    for (uint8_t i = 0; i < count; ++i) {
-      if (i == current) continue;
+    // Close a loop at the nearest junction that could have this entrance. The
+    // closing error builds up only around the loop itself: the mapped distance
+    // back to the candidate plus this corridor. A junction whose matching side
+    // already leads elsewhere cannot be this one. The finish is never an old
+    // junction, and neither is a dead end (it has no other side to arrive from).
+    const bool fresh = finish || exits == 0;
+    uint16_t loop[capacity];
+    if (!fresh) distances(loop, current);
+    uint16_t best = UINT16_MAX;
+    for (uint8_t i = 0; i < count && !fresh; ++i) {
+      if (i == current || loop[i] == inf) continue;
       const Node &n = nodes[i];
-      uint16_t across = (heading & 1) ? difference(y,n.y) : difference(x,n.x);
-      uint16_t along  = (heading & 1) ? difference(x,n.x) : difference(y,n.y);
-      if (across > nearJunctionCm || along > nearJunctionCm + length/12U) continue;
-      if (finish || n.exits != ports || n.next[reverse] != unknown || dest != unknown)
-        return false;
-      dest = i;
+      if (n.next[reverse] != unknown) continue;
+      uint32_t tolerance = nearJunctionCm + ((uint32_t(loop[i]) + length)*odometryDriftPct + 99U)/100U;
+      if (tolerance > maxMatchCm) tolerance = maxMatchCm;
+      uint16_t ex = difference(x,n.x), ey = difference(y,n.y);
+      if (ex > tolerance || ey > tolerance) continue;
+      // Each exit seen on only one of the two visits counts as a few cm of distance.
+      uint8_t mismatch = n.exits ^ ports;
+      uint16_t score = ex + ey;
+      for (; mismatch; mismatch &= mismatch - 1) score += unseenEntryPenaltyCm;
+      if (score < best) { best = score; dest = i; }
     }
     if (dest == unknown) {
       if (count == capacity) return false;
       dest = count;
       addNode(x, y, ports);
+    } else {
+      nodes[dest].exits |= ports;
     }
     from.next[heading] = dest;
     nodes[dest].next[reverse] = current;
   }
   from.cm[heading] = nodes[dest].cm[reverse] = uint8_t(length);
   current = dest;
+  if (finish) goal = dest;
   return true;
 }
 
@@ -75,11 +94,36 @@ bool CourseMap::hasFrontier(uint8_t id) const {
   return false;
 }
 
-// Multi-source Dijkstra. Sources are either all unexplored junctions or the finish.
-void CourseMap::distances(uint16_t *dist, bool toFrontier) const {
+bool CourseMap::useful(uint8_t id, const uint16_t *fromStart) const {
+  if (!hasFrontier(id)) return false;
+  if (goal == unknown) return true;
+  // Any shorter route leaves the known map first at some unexplored exit, and the
+  // known part up to that junction is at least fromStart[id] long.
+  uint32_t bound = uint32_t(fromStart[id]) + difference(nodes[id].x, nodes[goal].x) +
+                   difference(nodes[id].y, nodes[goal].y) + nearJunctionCm;
+  return fromStart[id] != inf && bound < fromStart[goal];
+}
+
+bool CourseMap::worthExploring() const {
+  if (goal == unknown) return true;
+  uint16_t fromStart[capacity];
+  distances(fromStart, 0);
+  for (uint8_t i = 0; i < count; ++i)
+    if (useful(i, fromStart)) return true;
+  return false;
+}
+
+uint16_t CourseMap::cmToGoal() const {
+  if (goal == unknown) return inf;
+  uint16_t dist[capacity];
+  distances(dist, goal);
+  return dist[current];
+}
+
+void CourseMap::distances(uint16_t *dist, uint8_t source, const uint16_t *fromStart) const {
   uint8_t used[(capacity+7)/8] = {};
   for (uint8_t i = 0; i < count; ++i)
-    dist[i] = (toFrontier ? hasFrontier(i) : i == current) ? 0 : inf;
+    dist[i] = (source == unknown ? useful(i, fromStart) : i == source) ? 0 : inf;
   while (true) {
     uint8_t u = unknown;
     uint16_t best = inf;
@@ -97,17 +141,27 @@ void CourseMap::distances(uint16_t *dist, bool toFrontier) const {
   }
 }
 
-bool CourseMap::explore(Turn &move) const {
+bool CourseMap::explore(Turn &move, bool headHome) const {
   const Node &n = nodes[current];
-  for (uint8_t relative : order) {
-    uint8_t d = (heading + relative) & 3;
-    if ((n.exits & (1U << d)) && n.next[d] == unknown) {
-      move = Turn(relative);
-      return true;
+  uint16_t fromStart[capacity] = {}, dist[capacity];
+  bool home = false;
+  if (goal != unknown) {
+    distances(fromStart, 0);
+    home = true;
+    for (uint8_t i = 0; i < count && home && !headHome; ++i)
+      if (useful(i, fromStart)) home = false;
+  }
+  if (!home && useful(current, fromStart)) {
+    for (uint8_t relative : order) {
+      uint8_t d = (heading + relative) & 3;
+      if ((n.exits & (1U << d)) && n.next[d] == unknown) {
+        move = Turn(relative);
+        return true;
+      }
     }
   }
-  uint16_t dist[capacity];
-  distances(dist, true);
+  if (home) distances(dist, goal);
+  else distances(dist, unknown, fromStart);
   if (dist[current] == inf) return false;
   uint8_t bestRel = unknown;
   uint32_t bestCost = UINT32_MAX;
@@ -135,7 +189,7 @@ bool CourseMap::plan(Route &out, bool shortestFirst, uint8_t *legCm) const {
   constexpr uint8_t states = capacity*4;
   uint16_t cm[capacity], time[states];
   uint8_t settled[(states+7)/8] = {};
-  if (shortestFirst) distances(cm, false);
+  if (shortestFirst) distances(cm, current);
   const uint8_t nStates = count*4;
   for (uint8_t s = 0; s < nStates; ++s) time[s] = s/4 == current ? 0 : inf;
   while (true) {
