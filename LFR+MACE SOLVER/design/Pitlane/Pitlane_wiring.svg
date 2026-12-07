@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1720 1280" width="1720" height="1280" role="img" aria-labelledby="title description">
+<title id="title">Pitlane circuit and wiring</title>
+<desc id="description">Two regulated power rails, eight analog sensor wires, seven motor driver control wires, motor outputs, start button, and red finish LED for the Pitlane maze solver.</desc>
+<g font-family="DejaVu Sans, Segoe UI, Arial, sans-serif">
+<rect x="0" y="0" width="1720" height="1280" rx="0" fill="#edf1f6"/>
+<rect x="48" y="43" width="7" height="102" rx="4" fill="#2456a4"/>
+<text x="73" y="62" font-size="18" font-weight="700" fill="#2456a4" text-anchor="start">MESHMERIZE / PITLANE</text>
+<text x="70" y="116" font-size="54" font-weight="700" fill="#17263c" text-anchor="start">Pitlane circuit &amp; wiring</text>
+<text x="73" y="148" font-size="22" font-weight="400" fill="#445770" text-anchor="start">Arduino Nano · Robojunkies 8-channel analog array · TB6612FNG · two 6 V N20 motors</text>
+<rect x="48" y="177" width="1624" height="374" rx="14" fill="#ffffff" stroke="#cad5e2" stroke-width="1.5"/>
+<text x="73" y="220" font-size="27" font-weight="700" fill="#17263c" text-anchor="start">Power distribution</text>
+<text x="1647" y="218" font-size="19" font-weight="500" fill="#445770" text-anchor="end">Regulated 5 V logic and 6 V motor rails</text>
+<rect x="73" y="273" width="233" height="139" rx="14" fill="#f8fafc" stroke="#cad5e2" stroke-width="1.5"/>
+<text x="93" y="306" font-size="23" font-weight="700" fill="#17263c" text-anchor="start">2S LiPo pack</text>
+<text x="93" y="367" font-size="17" font-weight="400" fill="#445770" text-anchor="start">7.4 V nominal</text>
+<text x="93" y="392" font-size="17" font-weight="400" fill="#445770" text-anchor="start">8.4 V fully charged</text>
+<text x="286" y="341" font-size="23" font-weight="700" fill="#995415" text-anchor="end">+</text>
+<text x="286" y="394" font-size="23" font-weight="700" fill="#3d4d61" text-anchor="end">−</text>
+<polyline points="306,334 360,334" fill="none" stroke="#995415" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="306" cy="334" r="3.6" fill="#ffffff" stroke="#995415" stroke-width="2.6"/>
+<rect x="360" y="327" width="55" height="14" rx="2" fill="#ffffff" stroke="#995415" stroke-width="1.5"/>
+<polyline points="360,334 415,334" fill="none" stroke="#995415" stroke-width="1.5"/>
+<text x="387" y="304" font-size="18" font-weight="700" fill="#995415" text-anchor="middle">F1 Fuse</text>
+<polyline points="415,334 485,334" fill="none" stroke="#995415" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="485,334 524,315" fill="none" stroke="#995415" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="485" cy="334" r="4" fill="#ffffff" stroke="#995415" stroke-width="2.4"/>
+<circle cx="536" cy="334" r="4" fill="#ffffff" stroke="#995415" stroke-width="2.4"/>
+<text x="509" y="304" font-size="18" font-weight="700" fill="#995415" text-anchor="middle">S1  Main switch</text>
+<polyline points="536,334 665,334" fill="none" stroke="#995415" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="761,308 665,308 665,449 761,449" fill="none" stroke="#995415" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="665" cy="334" r="4.3" fill="#995415" stroke="none" stroke-width="2"/>
+<polyline points="306,386 344,386 344,403" fill="none" stroke="#3d4d61" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="306" cy="386" r="3.6" fill="#ffffff" stroke="#3d4d61" stroke-width="2.6"/>
+<polyline points="344,403 344,411" fill="none" stroke="#3d4d61" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="335,411 353,411" fill="none" stroke="#3d4d61" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="338,416 350,416" fill="none" stroke="#3d4d61" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="341,421 347,421" fill="none" stroke="#3d4d61" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="362" y="418" font-size="16" font-weight="700" fill="#3d4d61" text-anchor="start">GND</text>
+<text x="649" y="364" font-size="16" font-weight="500" fill="#995415" text-anchor="end">Switched pack +</text>
+<rect x="761" y="254" width="350" height="110" rx="14" fill="#f8fafc" stroke="#cad5e2" stroke-width="1.5"/>
+<text x="781" y="285" font-size="23" font-weight="700" fill="#17263c" text-anchor="start">LM2596 buck module</text>
+<text x="781" y="314" font-size="17" font-weight="700" fill="#995415" text-anchor="start">IN+</text>
+<text x="1090" y="314" font-size="17" font-weight="700" fill="#b32949" text-anchor="end">OUT+</text>
+<text x="781" y="341" font-size="16" font-weight="400" fill="#445770" text-anchor="start">Set OUT to 5.0 V  ·  IN− and OUT− to GND</text>
+<circle cx="761" cy="308" r="3.6" fill="#ffffff" stroke="#995415" stroke-width="2.6"/>
+<circle cx="1111" cy="308" r="3.6" fill="#ffffff" stroke="#b32949" stroke-width="2.6"/>
+<rect x="761" y="395" width="350" height="110" rx="14" fill="#f8fafc" stroke="#cad5e2" stroke-width="1.5"/>
+<text x="781" y="426" font-size="23" font-weight="700" fill="#17263c" text-anchor="start">6 V motor regulator</text>
+<text x="781" y="455" font-size="17" font-weight="700" fill="#995415" text-anchor="start">IN+</text>
+<text x="1090" y="455" font-size="17" font-weight="700" fill="#087464" text-anchor="end">OUT+</text>
+<text x="781" y="482" font-size="16" font-weight="400" fill="#445770" text-anchor="start">Proposed module  ·  IN− and OUT− to GND</text>
+<circle cx="761" cy="449" r="3.6" fill="#ffffff" stroke="#995415" stroke-width="2.6"/>
+<circle cx="1111" cy="449" r="3.6" fill="#ffffff" stroke="#087464" stroke-width="2.6"/>
+<polyline points="1115,308 1140,308" fill="none" stroke="#b32949" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1140,308 1140,300 1179,300 1179,308" fill="none" stroke="#b32949" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1179,308 1241,308" fill="none" stroke="#b32949" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1140" cy="308" r="3.6" fill="#ffffff" stroke="#b32949" stroke-width="2.3"/>
+<circle cx="1179" cy="308" r="3.6" fill="#ffffff" stroke="#b32949" stroke-width="2.3"/>
+<text x="1160" y="285" font-size="15" font-weight="700" fill="#b32949" text-anchor="middle">J1</text>
+<polyline points="1115,449 1241,449" fill="none" stroke="#087464" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1241" y="254" width="406" height="110" rx="14" fill="#fdf1f4" stroke="#e7c1cc" stroke-width="1.5"/>
+<rect x="1241" y="395" width="406" height="110" rx="14" fill="#eaf7f4" stroke="#acd8ce" stroke-width="1.5"/>
+<text x="1261" y="280" font-size="18" font-weight="700" fill="#b32949" text-anchor="start">+5.0 V  LOGIC</text>
+<text x="1261" y="312" font-size="19" font-weight="700" fill="#17263c" text-anchor="start">Nano 5V · sensor VCC · TB6612 VCC</text>
+<text x="1261" y="339" font-size="16" font-weight="400" fill="#445770" text-anchor="start">J1 disconnects the regulator for USB work.</text>
+<text x="1261" y="422" font-size="18" font-weight="700" fill="#087464" text-anchor="start">+6.0 V  MOTOR</text>
+<text x="1261" y="454" font-size="21" font-weight="700" fill="#17263c" text-anchor="start">TB6612 VM</text>
+<text x="1261" y="480" font-size="16" font-weight="400" fill="#445770" text-anchor="start">Use direct wired connections for VM and its return.</text>
+<circle cx="1241" cy="308" r="3.6" fill="#ffffff" stroke="#b32949" stroke-width="2.6"/>
+<circle cx="1241" cy="449" r="3.6" fill="#ffffff" stroke="#087464" stroke-width="2.6"/>
+<polyline points="73,516 1647,516" fill="none" stroke="#cad5e2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="73" y="538" font-size="16" font-weight="700" fill="#3d4d61" text-anchor="start">COMMON GND</text>
+<text x="215" y="538" font-size="17" font-weight="400" fill="#445770" text-anchor="start">Join pack −, both regulator returns, Nano GND, array GND, driver GND and control returns.</text>
+<rect x="48" y="572" width="1624" height="642" rx="14" fill="#ffffff" stroke="#cad5e2" stroke-width="1.5"/>
+<text x="73" y="614" font-size="27" font-weight="700" fill="#17263c" text-anchor="start">Signals, motors &amp; controls</text>
+<text x="1647" y="612" font-size="19" font-weight="500" fill="#445770" text-anchor="end">Match the silkscreen labels on the actual modules.</text>
+<rect x="73" y="643" width="325" height="336" rx="14" fill="#f8fafc" stroke="#cad5e2" stroke-width="1.5"/>
+<rect x="507" y="643" width="305" height="336" rx="14" fill="#eff4fd" stroke="#c6d6ef" stroke-width="1.5"/>
+<rect x="937" y="643" width="324" height="336" rx="14" fill="#f8fafc" stroke="#cad5e2" stroke-width="1.5"/>
+<text x="92" y="676" font-size="24" font-weight="700" fill="#17263c" text-anchor="start">Robojunkies array</text>
+<text x="92" y="702" font-size="17" font-weight="400" fill="#445770" text-anchor="start">8 analog outputs</text>
+<text x="526" y="676" font-size="24" font-weight="700" fill="#17263c" text-anchor="start">Arduino Nano</text>
+<text x="526" y="702" font-size="17" font-weight="400" fill="#445770" text-anchor="start">ATmega328P · 5 V</text>
+<text x="956" y="676" font-size="24" font-weight="700" fill="#17263c" text-anchor="start">TB6612FNG</text>
+<text x="956" y="702" font-size="17" font-weight="400" fill="#445770" text-anchor="start">Dual H-bridge breakout</text>
+<text x="378" y="736" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">0</text>
+<polyline points="398,730 507,730" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="398" cy="730" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="507" cy="730" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="526" y="736" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">A0</text>
+<text x="378" y="767" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">1</text>
+<polyline points="398,761 507,761" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="398" cy="761" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="507" cy="761" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="526" y="767" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">A1</text>
+<text x="378" y="798" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">2</text>
+<polyline points="398,792 507,792" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="398" cy="792" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="507" cy="792" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="526" y="798" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">A2</text>
+<text x="378" y="829" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">3</text>
+<polyline points="398,823 507,823" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="398" cy="823" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="507" cy="823" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="526" y="829" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">A3</text>
+<text x="378" y="860" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">4</text>
+<polyline points="398,854 507,854" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="398" cy="854" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="507" cy="854" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="526" y="860" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">A4</text>
+<text x="378" y="891" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">5</text>
+<polyline points="398,885 507,885" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="398" cy="885" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="507" cy="885" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="526" y="891" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">A5</text>
+<text x="378" y="922" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">6</text>
+<polyline points="398,916 507,916" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="398" cy="916" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="507" cy="916" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="526" y="922" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">A6</text>
+<text x="378" y="953" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">7</text>
+<polyline points="398,947 507,947" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="398" cy="947" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="507" cy="947" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="526" y="953" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">A7</text>
+<text x="793" y="736" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">D4</text>
+<polyline points="812,730 937,730" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="812" cy="730" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="937" cy="730" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="956" y="736" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">STBY</text>
+<text x="793" y="767" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">D5</text>
+<polyline points="812,761 937,761" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="812" cy="761" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="937" cy="761" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="956" y="767" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">PWMA</text>
+<text x="793" y="798" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">D7</text>
+<polyline points="812,792 937,792" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="812" cy="792" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="937" cy="792" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="956" y="798" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">AIN1</text>
+<text x="793" y="829" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">D8</text>
+<polyline points="812,823 937,823" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="812" cy="823" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="937" cy="823" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="956" y="829" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">AIN2</text>
+<text x="793" y="860" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">D6</text>
+<polyline points="812,854 937,854" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="812" cy="854" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="937" cy="854" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="956" y="860" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">PWMB</text>
+<text x="793" y="891" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">D9</text>
+<polyline points="812,885 937,885" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="812" cy="885" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="937" cy="885" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="956" y="891" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">BIN1</text>
+<text x="793" y="922" font-size="19" font-weight="700" fill="#2456a4" text-anchor="end">D10</text>
+<polyline points="812,916 937,916" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="812" cy="916" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<circle cx="937" cy="916" r="3.6" fill="#ffffff" stroke="#2456a4" stroke-width="2.6"/>
+<text x="956" y="922" font-size="19" font-weight="700" fill="#2456a4" text-anchor="start">BIN2</text>
+<rect x="1428" y="727" width="219" height="86" rx="14" fill="#f8fafc" stroke="#cad5e2" stroke-width="1.5"/>
+<text x="1445" y="718" font-size="18" font-weight="700" fill="#75469b" text-anchor="start">Left N20 · 6 V</text>
+<text x="1241" y="754" font-size="19" font-weight="700" fill="#75469b" text-anchor="end">AO1</text>
+<text x="1241" y="806" font-size="19" font-weight="700" fill="#75469b" text-anchor="end">AO2</text>
+<polyline points="1261,748 1490,748 1490,770 1513,770" fill="none" stroke="#75469b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1261,800 1593,800 1593,770 1557,770" fill="none" stroke="#75469b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1261" cy="748" r="3.6" fill="#ffffff" stroke="#75469b" stroke-width="2.6"/>
+<circle cx="1261" cy="800" r="3.6" fill="#ffffff" stroke="#75469b" stroke-width="2.6"/>
+<circle cx="1535" cy="770" r="22" fill="#ffffff" stroke="#75469b" stroke-width="3"/>
+<text x="1535" y="777" font-size="19" font-weight="700" fill="#75469b" text-anchor="middle">M</text>
+<rect x="1428" y="869" width="219" height="86" rx="14" fill="#f8fafc" stroke="#cad5e2" stroke-width="1.5"/>
+<text x="1445" y="860" font-size="18" font-weight="700" fill="#75469b" text-anchor="start">Right N20 · 6 V</text>
+<text x="1241" y="896" font-size="19" font-weight="700" fill="#75469b" text-anchor="end">BO1</text>
+<text x="1241" y="948" font-size="19" font-weight="700" fill="#75469b" text-anchor="end">BO2</text>
+<polyline points="1261,890 1490,890 1490,912 1513,912" fill="none" stroke="#75469b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1261,942 1593,942 1593,912 1557,912" fill="none" stroke="#75469b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="1261" cy="890" r="3.6" fill="#ffffff" stroke="#75469b" stroke-width="2.6"/>
+<circle cx="1261" cy="942" r="3.6" fill="#ffffff" stroke="#75469b" stroke-width="2.6"/>
+<circle cx="1535" cy="912" r="22" fill="#ffffff" stroke="#75469b" stroke-width="3"/>
+<text x="1535" y="919" font-size="19" font-weight="700" fill="#75469b" text-anchor="middle">M</text>
+<rect x="73" y="1001" width="756" height="157" rx="14" fill="#f8fafc" stroke="#cad5e2" stroke-width="1.5"/>
+<rect x="850" y="1001" width="797" height="157" rx="14" fill="#f8fafc" stroke="#cad5e2" stroke-width="1.5"/>
+<text x="93" y="1033" font-size="22" font-weight="700" fill="#17263c" text-anchor="start">Start button</text>
+<text x="93" y="1060" font-size="17" font-weight="400" fill="#445770" text-anchor="start">Normally open · Nano uses INPUT_PULLUP</text>
+<text x="95" y="1108" font-size="18" font-weight="700" fill="#2456a4" text-anchor="start">Nano D2</text>
+<polyline points="192,1102 274,1102" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="274,1102 313,1083" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="274" cy="1102" r="4" fill="#ffffff" stroke="#2456a4" stroke-width="2.4"/>
+<circle cx="325" cy="1102" r="4" fill="#ffffff" stroke="#2456a4" stroke-width="2.4"/>
+<polyline points="325,1102 420,1102" fill="none" stroke="#3d4d61" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="420,1102 420,1110" fill="none" stroke="#3d4d61" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="411,1110 429,1110" fill="none" stroke="#3d4d61" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="414,1115 426,1115" fill="none" stroke="#3d4d61" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="417,1120 423,1120" fill="none" stroke="#3d4d61" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="441" y="1123" font-size="16" font-weight="700" fill="#3d4d61" text-anchor="start">GND</text>
+<text x="301" y="1133" font-size="16" font-weight="700" fill="#445770" text-anchor="middle">S2</text>
+<text x="870" y="1033" font-size="22" font-weight="700" fill="#17263c" text-anchor="start">Red finish LED</text>
+<text x="870" y="1060" font-size="17" font-weight="400" fill="#445770" text-anchor="start">Anode toward D12 · cathode toward GND</text>
+<text x="872" y="1108" font-size="18" font-weight="700" fill="#2456a4" text-anchor="start">Nano D12</text>
+<polyline points="978,1102 1060,1102" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="1060" y="1095" width="69" height="14" rx="2" fill="#ffffff" stroke="#2456a4" stroke-width="1.5"/>
+<text x="1094" y="1133" font-size="16" font-weight="700" fill="#445770" text-anchor="middle">R1  330 Ω</text>
+<polyline points="1129,1102 1208,1102" fill="none" stroke="#2456a4" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="1208,1090 1208,1114 1230,1102" fill="#b32949"/>
+<polyline points="1231,1089 1231,1115" fill="none" stroke="#b32949" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1222,1088 1240,1072" fill="none" stroke="#b32949" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1232,1073 1240,1072 1239,1080" fill="none" stroke="#b32949" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1234,1090 1252,1074" fill="none" stroke="#b32949" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1244,1075 1252,1074 1251,1082" fill="none" stroke="#b32949" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1231,1102 1333,1102" fill="none" stroke="#3d4d61" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1333,1102 1333,1110" fill="none" stroke="#3d4d61" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1324,1110 1342,1110" fill="none" stroke="#3d4d61" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1327,1115 1339,1115" fill="none" stroke="#3d4d61" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="1330,1120 1336,1120" fill="none" stroke="#3d4d61" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1354" y="1123" font-size="16" font-weight="700" fill="#3d4d61" text-anchor="start">GND</text>
+<text x="73" y="1191" font-size="17" font-weight="400" fill="#445770" text-anchor="start">Check for 10 µF and 100 nF across each driver supply and GND. Fit any missing bypass capacitors close to the driver.</text>
+<text x="48" y="1252" font-size="18" font-weight="600" fill="#17263c" text-anchor="start">Before first power, check polarity and both rails. Open J1 before attaching USB.</text>
+<text x="1672" y="1252" font-size="16" font-weight="700" fill="#445770" text-anchor="end">PITLANE  /  WIRING</text>
+</g>
+</svg>
