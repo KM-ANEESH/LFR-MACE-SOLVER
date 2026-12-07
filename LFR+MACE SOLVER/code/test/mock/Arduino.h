@@ -10,14 +10,14 @@ struct __FlashStringHelper {};
 template<typename T> T constrain(T x,T lo,T hi){return std::min(hi,std::max(lo,x));}
 struct Console {
   void begin(int){}
-  void print(const __FlashStringHelper*){}
-  void println(const __FlashStringHelper*){}
-  void println(uint32_t){}
+  template<typename T> void print(T){}
+  template<typename T> void println(T){}
 };
 static Console Serial;
 static int digital[24],pwm[24],adc[24];
 static uint32_t clockMs=0;
 inline uint32_t millis(){return clockMs;}
+using std::max; using std::min;
 inline void pinMode(int pin,int mode){if(mode==INPUT_PULLUP)digital[pin]=HIGH;}
 inline int digitalRead(int pin){return digital[pin];}
 inline int analogRead(int pin){return adc[pin];}

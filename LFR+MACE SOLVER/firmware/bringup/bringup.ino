@@ -11,6 +11,7 @@ float lastError=0;
 uint32_t lastTick=0,lostSince=0,jogEnd=0,buttonChanged=0;
 bool buttonRaw=HIGH,buttonStable=HIGH;
 const int BASE=65,MAX_PWM=110; // Conservative initial bench values, not tuned.
+const int JOG_PWM=95; // Loaded N20s may not start below ~70-90 PWM; raise if a wheel only hums.
 void stopBot(){analogWrite(PWMA,0);analogWrite(PWMB,0);digitalWrite(STBY,LOW);running=false;armed=false;jogEnd=0;}
 void channel(int speed,uint8_t pwm,uint8_t in1,uint8_t in2){
  speed=constrain(speed,-MAX_PWM,MAX_PWM);
@@ -51,7 +52,7 @@ void loop(){
    else {for(uint8_t p:sensors){Serial.print(analogRead(p));Serial.print(' ');}Serial.println(F(" raw; calibration needed"));}
   }
   else if(cmd=='l'||cmd=='r'){
-   stopBot();drive(cmd=='l'?65:0,cmd=='r'?65:0);jogEnd=now+250;
+   stopBot();drive(cmd=='l'?JOG_PWM:0,cmd=='r'?JOG_PWM:0);jogEnd=now+250;
   }
   else if(cmd=='f'){
    stopBot();armed=calibrated();Serial.println(armed?F("Armed: press button"):F("Rejected: capture contrasting white and black on all sensors"));

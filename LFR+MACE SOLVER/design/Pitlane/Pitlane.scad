@@ -249,11 +249,13 @@ cylinder(r=6.8,h=5);
 module p_Rear_skid() {
 difference() {
 union() {
-translate([0,-59.5,0]) {
-cylinder(r1=1.35,r2=3.7,h=2);
+intersection() {
+translate([0,-59.5,4]) {
+sphere(r=4);
 }
-translate([0,-59.5,2]) {
-cylinder(r1=3.7,r2=4,h=2);
+translate([0,-59.5,0]) {
+cylinder(r=4,h=4);
+}
 }
 translate([0,-59.5,4]) {
 cylinder(r=4,h=23);

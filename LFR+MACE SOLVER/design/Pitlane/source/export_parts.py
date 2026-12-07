@@ -96,7 +96,7 @@ def export(openscad,cache,workers):
 
 if __name__=="__main__":
     p=argparse.ArgumentParser()
-    p.add_argument("--openscad",default=shutil.which("openscad") or r"C:\Users\Aneesh\AppData\Local\Temp\Meshmerize_OpenSCAD\openscad-2021.01\openscad.exe")
+    p.add_argument("--openscad",default=shutil.which("openscad") or "openscad")
     p.add_argument("--cache",type=Path,default=DEFAULT_CACHE)
     p.add_argument("--workers",type=int,default=4)
     a=p.parse_args()

@@ -83,6 +83,10 @@ def cylinder(x,y,z,r,h):
     return move(f"cylinder(r={n(r)},h={n(h)});",x,y,z)
 
 
+def sphere(x,y,z,r):
+    return move(f"sphere(r={n(r)});",x,y,z)
+
+
 def cone(x,y,z,r0,r1,h):
     return move(f"cylinder(r1={n(r0)},r2={n(r1)},h={n(h)});",x,y,z)
 

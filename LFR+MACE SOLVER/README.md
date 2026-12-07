@@ -1,6 +1,6 @@
 # Meshmerize robot — hardware-specific development
 
-Status: `Pitlane` 3D-printable CAD, AutoCAD `.dwg` assembly, and optimized Nano competition firmware are ready for printing, wiring, and track commissioning. All 8 printable STLs in [design/Pitlane/print](design/Pitlane/print) were exported in OpenSCAD 2021.01 with zero non-manifold warnings. The VS Code firmware project in [code](code/README.md) implements dry-run mapping and fast replay (including 500 Hz PD control, arc turns, and look-ahead braking). Desktop C++ compilation with `-Werror` and Python `TrackRun` simulation passed; Nano upload and physical track tuning are pending.
+Status: `Pitlane` 3D-printable CAD, AutoCAD `.dwg` assembly, and optimized Nano competition firmware are ready for printing, wiring, and track commissioning. All 8 printable STLs in [design/Pitlane/print](design/Pitlane/print) were exported in OpenSCAD 2021.01 with zero non-manifold warnings. The VS Code firmware project in [code](code/README.md) implements dry-run mapping and fast replay (including 500 Hz PD control, arc turns, and look-ahead braking). Both desktop C++ suites (`robot_test`, `course_test`, built with `-Werror`) pass on Linux g++, including a full simulated drive using the CAD geometry. Nano upload, RAM check on the AVR build and physical track tuning are pending; see the match-day checklist in [code/README.md](code/README.md#match-day-checklist).
 
 ## Confirmed hardware (measured from parts)
 

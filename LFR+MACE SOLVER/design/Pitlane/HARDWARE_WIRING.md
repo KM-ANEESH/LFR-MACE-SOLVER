@@ -45,7 +45,9 @@ Check the actual TB6612 breakout for local bypassing. Toshiba's reference uses 1
 | D9 | TB6612 BIN1 |
 | D10 | TB6612 BIN2 |
 | D2 | One contact of the normally open start button. Other contact to GND |
-| D12 | 330 Ω resistor in series with the red LED anode. LED cathode to GND |
+| D12 | 220 Ω resistor in series with the red LED anode. LED cathode to GND (use a bright LED: it is worth 5 points) |
+| D3 | Optional SAFE jumper to GND: no arc turns, slower replay (read at every start) |
+| D11 | Optional EXPLORE jumper to GND: explore past the finish for a shorter route (read at every start) |
 
 | TB6612 output pair | Connect to |
 | --- | --- |
@@ -56,15 +58,15 @@ Identify left and right while facing forward from behind the robot. Some breakou
 
 ## Final Pitlane CAD review
 
-Reviewed the [assembly preview](Pitlane_preview.png), [OpenSCAD assembly](Pitlane.scad) and [parametric chassis source](source/chassis.py). The finished CAD layout has a 108 mm wheel-centre track, 66 mm axle-to-centre-optics lead, a 47.2 × 37.2 mm breadboard pocket and placeholder 40 × 15 mm tyres.
+Reviewed the [assembly preview](Pitlane_preview.png), [OpenSCAD assembly](Pitlane.scad) and [parametric chassis source](source/chassis.py). The finished CAD layout has a 112 mm wheel-centre track, 66 mm axle-to-centre-optics lead, a 47.2 × 37.2 mm breadboard pocket and measured 43.5 × 18.5 mm tyres.
 
 | Area | Check before fastening or ordering |
 | --- | --- |
-| Front boom and sensor | The central bay widens to 28.4 mm around the nominal 25.4 mm header. Check the actual 10-way plug shell and cable bend with the boom fastened. Run the removable sensor loom through that bay and add strain relief at the deck. The source sets 52 mm hole centres and uses horizontal slots. Dry-fit the user's approximately 50 mm pitch before printing final spacers. Verify the nominal 3 mm optical clearance with the actual wheels, rear skid and pack fitted. |
+| Front boom and sensor | The central bay widens to 28.4 mm around the nominal 25.4 mm header. Check the actual 10-way plug shell and cable bend with the boom fastened. Run the removable sensor loom through that bay and add strain relief at the deck. The source sets 54 mm hole centres (`SENSOR_PITCH`) with ±3 mm horizontal slots. Dry-fit the array's measured 54 mm pitch before printing final spacers. Verify the nominal 3 mm optical clearance with the actual wheels, rear skid and pack fitted. |
 | Centre breadboard | Test-fit the actual mini breadboard and Nano. Insert a USB Mini-B cable before fastening the carrier and check the plug body clears the nearby sidepod. Keep signal jumpers clear of the plug path. |
 | Rear carrier | Mount the LM2596 and TB6612 on the 81 × 24 mm insulated perfboard carrier. Keep access to the LM2596 trimmer. Route each twisted motor pair along the inside of the deck and secure it away from the tyres. Keep motor wiring away from the analog sensor loom. |
 | Front carrier | Mount the button and red LED on the 52 × 18 mm perfboard. The proposed 6 V module has a 20 × 18 mm board envelope and about 9 mm modelled module height. Include terminals, insulation, wire bends and standoff fasteners when checking fit. |
-| Under-deck sled | The CAD pack envelope is 54 × 24 × 16 mm. The model leaves only about 0.8 mm above the pack body and 0.25 mm above the modelled straps. Measure the actual pack, straps, leads and connector before buying or printing. Route leads around the tight top gap and keep S1 reachable. Confirm clearance over bumps with the rear skid installed. |
+| Under-deck sled | The CAD pack envelope is the measured 75 × 40 × 20 mm pack. Measure the actual pack, straps, leads and connector before buying or printing. Route leads around the tight top gap and keep S1 reachable. Confirm clearance over bumps with the rear skid installed. |
 | Drivetrain | Fit the bracket coupon before committing to the deck print. Check wheel width and spin the wheels past the sidepods and wiring. The rear wing extends about 64.5 mm behind the axle, so verify complete entry into the finish square with the assembled bot. |
 
 ## First bench test

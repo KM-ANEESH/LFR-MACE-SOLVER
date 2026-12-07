@@ -5,6 +5,11 @@
 #include "Route.h"
 #include "CourseMap.h"
 
+#if defined(__AVR__)
+extern "C" char __heap_start;   // linker symbols for the stack-headroom report
+extern "C" char *__brkval;
+#endif
+
 namespace {
 constexpr uint8_t inputPins[] = {A0,A1,A2,A3,A4,A5,A6,A7};
 constexpr uint8_t button = 2, standby = 4, red = 12, status = LED_BUILTIN;
@@ -16,16 +21,22 @@ int16_t adcGain[8];
 Route route;
 uint8_t legCm[CourseMap::capacity];
 CourseMap course;
-enum State { Idle, WhiteSample, BlackSample, Follow, Probe, Pivot, Parking, Finished, Fault };
+enum State { Idle, WhiteSample, BlackSample, Follow, Probe, Pivot, Parking, BackOff, Finished, Fault };
 State state;
 bool dryInterrupted = false;
 bool replay, routeValid, legCmValid, pressed, rawButton, sawGap, sawLeft, sawRight;
-bool mapActive, traceValid, powered, haveError, statusLit;
+bool mapActive, traceValid, powered, haveError, statusLit, wipeOnCal;
+bool pendingCheckpoint, arcsOn, exploreMode, goalSaved;
+uint32_t pendingStartAt, faultAt;
+int runReplayPWM = replayPWM, runReplayStraightPWM = replayStraightPWM;
 bool skipPivotExit, passedSideLine, passingStraight, inArc;
 uint8_t stepIndex;
 uint32_t changed, downAt, stateAt, lastTick, broadAt, centeredAt, blankAt;
-uint32_t startedAt, straightSince, legDutyMs;
-uint8_t lastMask, activeMask, forwardDuty, centerHistory;
+uint32_t startedAt, straightSince;
+// Signed PWM*ms since the axle left the last junction; may start negative or
+// positive where the axle is known to be behind or past the junction centre.
+int32_t legDutyMs, probeStartDuty, boxLegDuty, backTarget;
+uint8_t lastMask, activeMask, forwardDuty, centerHistory, straightMiss;
 int previousError, lastLeft, lastRight;
 Turn turning;
 constexpr int calAddress = 0, pathAddress = 64, dryFlagAddress = 290, legAddress = 300;
@@ -102,6 +113,17 @@ void drive(int left, int right) {
   forwardDuty=average>0 ? average : 0;
   powered=true;
 }
+// Apply a steering correction without losing it to PWM saturation: if one wheel
+// would exceed maxPWM, both slow down so the speed difference is preserved.
+void steer(int base, int correction) {
+  int l=base+correction, r=base-correction;
+  int over=max(l,r)-maxPWM;
+  if (over>0) { l-=over; r-=over; }
+  int under=-maxPWM-min(l,r);
+  if (under>0) { l+=under; r+=under; }
+  drive(l,r);
+}
+uint16_t legCmNow() { return legDutyMs<=0 ? 0 : uint16_t((legDutyMs + dutyMsPerCm/2)/dutyMsPerCm); }
 void halt() {
   digitalWrite(standby,LOW);
   analogWrite(leftMotor.pwm,0);
@@ -109,12 +131,13 @@ void halt() {
   powered=false;
   forwardDuty=0;
 }
-bool moving() { return state==Follow || state==Probe || state==Pivot || state==Parking; }
+bool moving() { return state==Follow || state==Probe || state==Pivot || state==Parking || state==BackOff; }
 void fail(const __FlashStringHelper *reason) {
   halt();
   if (moving() && !replay) dryInterrupted=true;
+  // The red LED is lit only once the box is confirmed, and then it stays lit.
   state=Fault;
-  digitalWrite(red,LOW);
+  faultAt=millis();
   Serial.println(reason);
 }
 void capture(int16_t *target) {
@@ -141,46 +164,83 @@ void follow(uint32_t now, bool keepStraight = false) {
   blankAt=0;
   lastMask=0;
   if (!keepStraight) straightSince=0;
+  straightMiss=0;
   previousError=0;
   haveError=false;
   inArc=false;
   passingStraight=false;
 }
+void startRun(uint32_t now) {
+  pendingStartAt=0;
+  pendingCheckpoint=false;
+  // Jumpers are read at every start so they can be changed between runs.
+  bool safe=digitalRead(safeJumperPin)==LOW;
+  arcsOn=useArcTurns && !safe;
+  runReplayPWM=safe ? safeReplayPWM : replayPWM;
+  runReplayStraightPWM=safe ? safeReplayStraightPWM : replayStraightPWM;
+  exploreMode=digitalRead(exploreJumperPin)==LOW;
+  goalSaved=false;
+  replay=routeValid;
+  if (!replay) {
+    route.length=0;
+    course.reset();
+    // Map even after a checkpoint restart: the frontier search cannot circle a
+    // loop the way wall-following can. Only a continuous run from START is saved.
+    mapActive=true;
+    traceValid=true;
+    EEPROM.update(dryFlagAddress,0xDA);
+  }
+  Serial.println(replay ? F("Run: replay") : dryInterrupted ? F("Run: checkpoint explore, not saved")
+                                                            : F("Run: dry from START"));
+  if (safe) Serial.println(F("SAFE jumper: no arcs, slow replay"));
+  if (exploreMode && !replay) Serial.println(F("EXPLORE jumper: explore past the finish"));
+  stepIndex=0;
+  activeMask=0;
+  legDutyMs=0;
+  startedAt=now;
+  digitalWrite(red,LOW);
+  follow(now);
+}
 void releaseButton(uint32_t now, uint32_t duration) {
-  if (duration>=2000) {
+  if (duration>=recalHoldMs) {
     halt();
+    pendingStartAt=0;
+    pendingCheckpoint=false;
     digitalWrite(red,LOW);
+    wipeOnCal=duration>=wipeHoldMs;
     state=WhiteSample;
-    Serial.println(F("Calibration: tap on white, then tap on black"));
+    Serial.println(wipeOnCal ? F("New maze: route will be cleared. Tap on white, then tap on black")
+                             : F("Recalibrate, route kept: tap on white, then tap on black"));
   } else if (state==WhiteSample) {
     capture(cal.white);
     state=BlackSample;
   } else if (state==BlackSample) {
     capture(cal.black);
     if (!goodContrast()) { state=WhiteSample; return; }
-    EEPROM.update(pathAddress,0);
-    EEPROM.update(legAddress,0);
-    routeValid=false;
-    legCmValid=false;
-    EEPROM.update(dryFlagAddress,0);
-    dryInterrupted=false;
     record(calAddress,&cal,sizeof(cal),0xC1,true);
+    if (wipeOnCal) {
+      // Only an explicit long hold forgets the learned route.
+      EEPROM.update(pathAddress,0);
+      EEPROM.update(legAddress,0);
+      routeValid=false;
+      legCmValid=false;
+      EEPROM.update(dryFlagAddress,0);
+      dryInterrupted=false;
+      wipeOnCal=false;
+    }
     state=Idle;
   } else if (state==Idle || state==Finished || state==Fault) {
-    replay=routeValid;
-    if (!replay) {
-      route.length=0;
-      course.reset();
-      mapActive=!dryInterrupted;
-      traceValid=true;
-      EEPROM.update(dryFlagAddress,0xDA);
+    if (pendingStartAt && pendingCheckpoint) {
+      // Second tap: the bot is at START, so this attempt can be saved.
+      dryInterrupted=false;
+      pendingCheckpoint=false;
+      pendingStartAt=now;
+    } else if (!pendingStartAt) {
+      // A single tap after an interrupted dry run means a checkpoint restart,
+      // but waits doubleTapMs for a possible second tap.
+      pendingCheckpoint=!routeValid && dryInterrupted;
+      pendingStartAt=now;
     }
-    stepIndex=0;
-    activeMask=0;
-    legDutyMs=0;
-    startedAt=now;
-    digitalWrite(red,LOW);
-    follow(now);
   }
 }
 bool ignoreRelease;
@@ -225,48 +285,88 @@ void choose(bool left, bool straight, bool right, uint32_t now) {
     }
   } else {
     uint8_t exits = (left << Left) | (straight << Straight) | (right << Right);
-    const uint16_t cm = (legDutyMs + dutyMsPerCm/2)/dutyMsPerCm;
-    if (mapActive) mapActive=course.arrive(exits,cm) && course.explore(move);
+    const uint16_t cm = legCmNow();
+    if (mapActive) mapActive=course.arrive(exits,cm);
+    if (mapActive) {
+      // Once the box is known, head back to it if the dry budget would run out.
+      bool headHome=course.goalKnown() &&
+          now-startedAt + uint32_t(course.cmToGoal())*learnCsPerCm*10UL > dryBudgetMs;
+      mapActive=course.explore(move,headHome);
+    }
     if (mapActive) course.depart(move);
+    else if (goalSaved) { fail(F("Map lost after finish; saved route kept")); return; }
     else move=left ? Left : straight ? Straight : right ? Right : Back;
-    if (traceValid) traceValid=route.append(move);
+    if (traceValid && !goalSaved) traceValid=route.append(move);
     if (!traceValid && !mapActive) { fail(F("No route storage")); return; }
+    // Bench log for odometry calibration: leg length, exits seen, move taken.
+    Serial.print(F("J cm=")); Serial.print(cm);
+    Serial.print(F(" exits=")); Serial.print(exits);
+    Serial.print(F(" move=")); Serial.println(uint8_t(move));
   }
   legDutyMs=0;
   if (move==Straight) {
     bool keep = replay && straightSince != 0;
     follow(now, keep);
-    int sp = replay ? replayStraightPWM : probePWM;
+    int sp = replay ? runReplayStraightPWM : probePWM;
     drive(sp,sp);
     return;
   }
   startTurn(move,left,right,now,false);
 }
+// Save the best route known now. A planned route needs the bot at the goal.
+// allowTrace: fall back to the travelled turn sequence if planning fails.
+bool saveRoute(bool allowTrace) {
+  memset(legCm,0,sizeof(legCm));
+  bool planned=mapActive && course.atGoal() && course.plan(route,preferShortestDistance,legCm);
+  if (planned || (allowTrace && traceValid)) {
+    routeValid=record(pathAddress,&route,sizeof(route),routeTag,true);
+    legCmValid=routeValid && planned && record(legAddress,legCm,sizeof(legCm),legTag,true);
+    if (!legCmValid) EEPROM.update(legAddress,0);
+    if (routeValid) EEPROM.update(dryFlagAddress,0);
+  }
+  Serial.println(planned ? F("Mapped route") : allowTrace && traceValid ? F("Travelled route")
+                                             : F("Route unchanged"));
+  return planned;
+}
+#if defined(__AVR__)
+// Stack headroom: paint free RAM at boot, report how much was never touched.
+void paintStack() {
+  char *p=__brkval ? __brkval : &__heap_start;
+  char *sp=reinterpret_cast<char*>(SP);
+  while (p<sp-16) *p++=0xA5;
+}
+uint16_t untouchedRam() {
+  char *p=__brkval ? __brkval : &__heap_start;
+  uint16_t n=0;
+  while (*p==char(0xA5)) { ++p; ++n; }
+  return n;
+}
+#endif
 void finish(uint32_t now) {
   halt();
   if (!replay && !dryInterrupted) {
-    uint16_t cm=(legDutyMs + dutyMsPerCm/2)/dutyMsPerCm;
-    memset(legCm,0,sizeof(legCm));
-    bool planned=mapActive && course.arrive(0,cm,true) && course.plan(route,preferShortestDistance,legCm);
-    if (planned || traceValid) {
-      routeValid=record(pathAddress,&route,sizeof(route),routeTag,true);
-      legCmValid=routeValid && planned && record(legAddress,legCm,sizeof(legCm),legTag,true);
-      if (!legCmValid) EEPROM.update(legAddress,0);
-    }
-    Serial.println(planned ? F("Mapped route") : traceValid ? F("Travelled route") : F("Route unavailable"));
+    if (mapActive && !course.atGoal()) mapActive=course.arrive(0,uint16_t((boxLegDuty+dutyMsPerCm/2)/dutyMsPerCm),true);
+    // After explore-after-finish the earlier saved route stands unless planning improves it.
+    saveRoute(!goalSaved);
   }
-  if (routeValid) EEPROM.update(dryFlagAddress,0);
   state=Finished;
   Serial.print(replay ? F("Replay ms: ") : F("Dry attempt ms: "));
   Serial.println(now-startedAt);
   if (!replay && !dryInterrupted)
     Serial.println(now-startedAt<=dryPracticeTargetMs ? F("Within practice target") : F("Over practice target"));
+#if defined(__AVR__)
+  Serial.print(F("Untouched RAM bytes: "));
+  Serial.println(untouchedRam());
+#endif
 }
 struct Reading { uint8_t mask; int error; }; // -112 left, +112 right
 int pdCorrection(int error, int delta, uint32_t elapsed) {
-  int dGain = elapsed > derivativePWMms ? 0 : int(derivativePWMms / uint16_t(elapsed));
+  const int kp = replay ? replayProportionalPWM : proportionalPWM;
+  const int kd = replay ? replayDerivativePWMms : derivativePWMms;
+  // delta is the change over `elapsed` ms, so kd/elapsed keeps the derivative a rate.
+  int dGain = elapsed > uint32_t(kd) ? 0 : int(kd / uint16_t(elapsed));
   // Multiply in 32-bit so sharp jumps (dGain * delta up to ~63,000) never overflow AVR 16-bit int.
-  int32_t corr = (int32_t(proportionalPWM) * error + int32_t(dGain) * delta) / 112;
+  int32_t corr = (int32_t(kp) * error + int32_t(dGain) * delta) / 112;
   int32_t limit = int32_t(maxPWM) * 2;
   return int(constrain(corr, -limit, limit));
 }
@@ -283,21 +383,26 @@ Reading sense() {
     uint8_t value=scaled<=0 ? 0 : scaled>=255L*4096 ? 255 : uint8_t((scaled+2048)>>12);
     uint8_t lane=1U<<i;
     if (value>=((activeMask & lane) ? whiteOff : whiteOn)) mask |= lane;
-    if (needError) {
-      mass+=value;
-      moment+=int32_t(value)*(int(i)*32-112);
+    if (needError && value>valueFloor) {
+      uint8_t weight=value-valueFloor;
+      mass+=weight;
+      moment+=int32_t(weight)*(int(i)*32-112);
     }
   }
   activeMask=mask;
   return {mask,mass ? int(moment/mass) : 0};
 }
 void tick(uint32_t now, uint32_t elapsed) {
-  if (state!=Pivot && ((!replay && mapActive) || (replay && useLookAhead && legCmValid && state==Follow))) {
+  // Leg odometry: every mapped dry-run leg; on replay the look-ahead legs and the
+  // approach into each junction (arc start is measured by distance).
+  const bool countLeg = state!=Pivot && state!=BackOff &&
+      ((!replay && mapActive) || (replay && (state==Probe || (useLookAhead && legCmValid && state==Follow))));
+  if (countLeg) {
     // Saturate implausibly long legs, so mapping can fall back without wrapping.
-    uint16_t effectiveDuty = forwardDuty > motorDeadbandPWM ? uint16_t(forwardDuty - motorDeadbandPWM) : 0;
-    const uint32_t limit=256UL*dutyMsPerCm;
-    if (elapsed>limit/maxPWM) legDutyMs=limit;
-    else { legDutyMs+=elapsed*effectiveDuty; if (legDutyMs>limit) legDutyMs=limit; }
+    int16_t effectiveDuty = forwardDuty > motorDeadbandPWM ? int16_t(forwardDuty - motorDeadbandPWM) : 0;
+    const int32_t limit=256L*dutyMsPerCm;
+    if (elapsed>uint32_t(limit/maxPWM)) legDutyMs=limit;
+    else { legDutyMs+=int32_t(elapsed)*effectiveDuty; if (legDutyMs>limit) legDutyMs=limit; }
   }
   Reading r=sense();
   bool center=r.mask & 0x18;
@@ -310,9 +415,28 @@ void tick(uint32_t now, uint32_t elapsed) {
       if (now-broadAt>=finishTravelMs) finish(now);
     } else {
       if (!blankAt) blankAt=now;
-      if (now-blankAt>=settleMs || now-broadAt>=finishTravelMs)
-        fail(F("Left white box before parking"));
+      if (now-blankAt>=settleMs || now-broadAt>=finishTravelMs) {
+        if ((r.mask & 0x18) && !(r.mask & 0xc3)) {
+          // A lone centred line again: that was a wide crossing, not the box.
+          digitalWrite(red,LOW);
+          fail(F("Crossing mistaken for finish"));
+        } else {
+          // Black or one-sided white: drifted over the box edge. The box was
+          // confirmed for finishMs, so the run is complete and the LED stays lit.
+          finish(now);
+        }
+      }
     }
+    return;
+  }
+  if (state==BackOff) {
+    // Reverse to where the box was first seen, then turn back into the corridor.
+    backTarget-=int32_t(elapsed)*probePWM;
+    if (backTarget<=0) {
+      course.depart(Back);
+      legDutyMs=0;
+      startTurn(Back,false,false,now,false);
+    } else if (age>turnTimeoutMs) fail(F("Back-off timeout"));
     return;
   }
   if (state==Pivot) {
@@ -322,9 +446,10 @@ void tick(uint32_t now, uint32_t elapsed) {
       if (age>=arcMinMs && center && !left && !right) {
         if (!centeredAt) centeredAt=now;
         if (now-centeredAt>=settleMs) {
-          legDutyMs=0;
+          // The arc leaves the axle ~arcExitCm along the new corridor.
+          legDutyMs=int32_t(arcExitCm)*dutyMsPerCm;
           follow(now);
-          drive(replayPWM,replayPWM);
+          drive(runReplayPWM,runReplayPWM);
         }
       } else centeredAt=0;
       return;
@@ -342,7 +467,7 @@ void tick(uint32_t now, uint32_t elapsed) {
       if (now-centeredAt>=settleMs) {
         legDutyMs=0;
         follow(now);
-        int sp = replay ? replayPWM : probePWM;
+        int sp = replay ? runReplayPWM : probePWM;
         drive(sp,sp);
       }
     } else centeredAt=0;
@@ -352,9 +477,15 @@ void tick(uint32_t now, uint32_t elapsed) {
   bool rightSeen=right && (lastMask & 0xc0)==0xc0;
   bool allowJunction = age>=postTurnBlankMs;
   if (replay && useLookAhead && legCmValid && stepIndex<CourseMap::capacity && legCm[stepIndex]>0) {
-    uint8_t minBlankCm = uint8_t((uint16_t(legCm[stepIndex])*2)/5);
+    // Ignore junction-like marks over the first part of a known leg. Side sensors
+    // see the next junction ~8 cm before the axle reaches it, so stop gating
+    // 11 cm before the stored leg end even if odometry runs a little long.
+    uint8_t leg=legCm[stepIndex];
+    uint8_t minBlankCm = uint8_t((uint16_t(leg)*2)/5);
     if (minBlankCm>8) minBlankCm=8;
-    if (legDutyMs < uint32_t(minBlankCm)*dutyMsPerCm) allowJunction=false;
+    if (leg<=11) minBlankCm=0;
+    else if (minBlankCm>leg-11) minBlankCm=leg-11;
+    if (legDutyMs < int32_t(minBlankCm)*dutyMsPerCm) allowJunction=false;
   }
   if (state==Follow && allowJunction && ((r.mask|lastMask)&0x18) && (leftSeen || rightSeen)) {
     state=Probe;
@@ -363,6 +494,7 @@ void tick(uint32_t now, uint32_t elapsed) {
     sawLeft=sawRight=false;
     broadAt=centeredAt=0;
     centerHistory=0;
+    probeStartDuty=legDutyMs;
     passingStraight = replay && stepIndex<route.length && route.at(stepIndex)==Straight;
   }
   lastMask=r.mask;
@@ -370,27 +502,47 @@ void tick(uint32_t now, uint32_t elapsed) {
     centerHistory=((centerHistory<<1) | center) & 7;
     sawLeft |= leftSeen;
     sawRight |= rightSeen;
+    const bool arcNext = replay && arcsOn && !passingStraight && stepIndex<route.length &&
+                         (route.at(stepIndex)==Left || route.at(stepIndex)==Right);
     if (passingStraight) {
       if (center && !left && !right) {
         int delta = haveError ? r.error - previousError : 0;
         int correction = pdCorrection(r.error, delta, elapsed);
         haveError = true;
         previousError = r.error;
-        drive(replayStraightPWM + correction, replayStraightPWM - correction);
+        steer(runReplayStraightPWM, correction);
       } else {
         // Hold heading straight across 1-sided T-branches rather than steering into the branch.
         haveError = false;
-        drive(replayStraightPWM, replayStraightPWM);
+        drive(runReplayStraightPWM, runReplayStraightPWM);
       }
-    } else if (replay && useArcTurns && stepIndex<route.length && route.at(stepIndex)!=Straight) {
+    } else if (arcNext) {
       drive(arcApproachPWM,arcApproachPWM);
     } else {
       drive(probePWM,probePWM);
     }
     if (broad) {
-      if (!broadAt) broadAt=now;
+      // The box node sits where the axle was when the box was first seen.
+      if (!broadAt) { broadAt=now; boxLegDuty=legDutyMs; }
       if (now-broadAt>=finishMs) {
         if (replay && stepIndex!=route.length) { fail(F("Finish before end of route")); return; }
+        if (!replay && mapActive && !course.atGoal())
+          mapActive=course.arrive(0,uint16_t(boxLegDuty<=0 ? 0 : (boxLegDuty+dutyMsPerCm/2)/dutyMsPerCm),true);
+        if (!replay && exploreMode && !dryInterrupted && !goalSaved && mapActive && course.atGoal()) {
+          // Save the route found so far, then look for a shorter one if time allows.
+          // Stop first: EEPROM writes block for up to ~0.35 s.
+          halt();
+          saveRoute(true);
+          goalSaved=routeValid;
+          uint32_t used=now-startedAt;
+          if (goalSaved && course.worthExploring() && used+used/2 < dryBudgetMs) {
+            state=BackOff;
+            stateAt=now;
+            backTarget=legDutyMs-boxLegDuty;
+            drive(-probePWM,-probePWM);
+            return;
+          }
+        }
         digitalWrite(red,HIGH);
         state=Parking;
         blankAt=0;
@@ -403,20 +555,26 @@ void tick(uint32_t now, uint32_t elapsed) {
       if (!centeredAt) centeredAt=now;
       if (now-centeredAt>=settleMs) {
         ++stepIndex;
-        legDutyMs=0;
+        // The axle is still ~straightPassLagCm short of the junction centre.
+        legDutyMs=-int32_t(straightPassLagCm)*dutyMsPerCm;
         follow(now,true);
         return;
       }
     } else centeredAt=0;
-    if (replay && useArcTurns && !passingStraight && stepIndex<route.length && !broad && age>=arcDelayMs) {
-      Turn move = route.at(stepIndex++);
-      if ((move==Left && !sawLeft) || (move==Right && !sawRight)) {
-        fail(F("Stored exit missing"));
-        return;
+    if (arcNext) {
+      int32_t since=legDutyMs-probeStartDuty;
+      const int32_t startAt=int32_t(arcStartMm)*dutyMsPerCm/10;
+      if (since>=startAt && since<startAt+int32_t(dutyMsPerCm)) {
+        Turn move = route.at(stepIndex);
+        // If the stored side has not been seen yet, wait; past the window the
+        // axle-aligned pivot below decides (and checks the exit) instead.
+        if ((move==Left && sawLeft) || (move==Right && sawRight)) {
+          ++stepIndex;
+          legDutyMs=0;
+          startTurn(move,sawLeft,sawRight,now,true);
+          return;
+        }
       }
-      legDutyMs=0;
-      startTurn(move,sawLeft,sawRight,now,true);
-      return;
     }
     if (age>=probeMs && !broad) {
       // One noisy centre sample at axle alignment must not change the map.
@@ -429,37 +587,70 @@ void tick(uint32_t now, uint32_t elapsed) {
     straightSince=0;
     haveError=false;
     if (!blankAt) blankAt=now;
+    uint32_t blank=now-blankAt;
     if (abs(previousError)>48) {
-      // A line which slid off the side is weak evidence for a dead end.
-      int steer=previousError>0 ? probePWM/2 : -probePWM/2;
-      drive(probePWM+steer,probePWM-steer);
-      if (now-blankAt>=lineRecoveryMs) fail(F("Line lost off side"));
+      // A line which slid off the side is weak evidence for a dead end:
+      // arc toward the last sighting, then pivot that way, then give up.
+      if (blank<lineRecoveryMs) {
+        int steer=previousError>0 ? probePWM/2 : -probePWM/2;
+        drive(probePWM+steer,probePWM-steer);
+      } else if (blank<lineRecoveryMs+lineSearchMs) {
+        int sp=previousError>0 ? pivotPWM : -pivotPWM;
+        drive(sp,-sp);
+      } else fail(F("Line lost off side"));
     } else {
       drive(probePWM,probePWM);
-      if (now-blankAt>=deadEndMs) choose(false,false,false,now);
+      if (blank>=deadEndMs) choose(false,false,false,now);
     }
     return;
   }
   blankAt=0;
-  const int baseMin=replay ? replayPWM : learnPWM;
-  const int baseMax=replay ? replayStraightPWM : learnStraightPWM;
+  const int baseMin=replay ? runReplayPWM : learnPWM;
+  const int baseMax=replay ? runReplayStraightPWM : learnStraightPWM;
   int delta=haveError ? r.error-previousError : 0;
   int base=baseMin;
-  if (center && !left && !right && abs(r.error)<=22 && abs(delta)<=12) {
-    if (!straightSince) straightSince=now;
+  // One noisy off-centre tick must not drop the speed ramp.
+  bool steady=center && !left && !right && abs(r.error)<=22 && abs(delta)<=12;
+  if (steady) straightMiss=0;
+  else if (straightMiss<255) ++straightMiss;
+  if (straightMiss>=straightMissTicks) straightSince=0;
+  else if (steady && !straightSince) straightSince=now;
+  if (straightSince) {
     uint32_t held=now-straightSince;
     base=held>=straightRampMs ? baseMax : baseMin+int(int32_t(held)*(baseMax-baseMin)/straightRampMs);
-  } else straightSince=0;
+  }
   if (replay && useLookAhead && legCmValid && stepIndex<route.length &&
       route.at(stepIndex)!=Straight && legCm[stepIndex]>0) {
-    uint32_t travelledCm=legDutyMs/dutyMsPerCm;
-    if (travelledCm+lookAheadBrakingCm>=legCm[stepIndex] && base>replayPWM)
-      base=replayPWM;
+    int32_t travelledCm=legDutyMs/int32_t(dutyMsPerCm);
+    if (travelledCm+lookAheadBrakingCm>=legCm[stepIndex] && base>runReplayPWM)
+      base=runReplayPWM;
   }
   int correction=pdCorrection(r.error, delta, elapsed);
   haveError=true;
   previousError=r.error;
-  drive(base+correction,base-correction);
+  steer(base,correction);
+}
+// Built-in LED. While stationary it always says what the next tap will do:
+//   steady            route saved: tap = replay (actual run)
+//   1 Hz, half on     no route: tap = dry run from START (route is saved)
+//   4 Hz              dry run was interrupted: tap = checkpoint explore (not saved),
+//                     double tap = fresh dry run from START (saved)
+//   10 Hz flicker     fault, for faultBlinkMs, then the pattern above
+// Holding the button: off until recalHoldMs (recalibrate, keep route), on until
+// wipeHoldMs, then flicker (release = recalibrate and clear the route).
+bool statusLight(uint32_t now) {
+  if (moving()) return false;
+  if (pressed && !ignoreRelease) {
+    uint32_t held=now-downAt;
+    return held>=wipeHoldMs ? now%100<50 : held>=recalHoldMs;
+  }
+  uint16_t phase=now%1000;
+  if (state==WhiteSample) return phase<140;
+  if (state==BlackSample) return phase<140 || (phase>=280 && phase<420);
+  if (state==Fault && now-faultAt<faultBlinkMs) return now%100<50;
+  if (routeValid) return true;
+  if (dryInterrupted) return now%250<125;
+  return phase<500;
 }
 } // namespace
 
@@ -469,6 +660,9 @@ void setup() {
   halt();
   pinMode(button,INPUT_PULLUP);
   Serial.begin(115200);
+#if defined(__AVR__)
+  paintStack();
+#endif
 #if defined(__AVR__) && defined(ADCSRA)
   if (fastAdcPrescaler) ADCSRA=(ADCSRA & ~0x07) | 0x05; // 500 kHz ADC clock
 #endif
@@ -478,6 +672,11 @@ void setup() {
              record(legAddress,legCm,sizeof(legCm),legTag,false);
   dryInterrupted=!routeValid && EEPROM.read(dryFlagAddress)==0xDA;
   state=calibrated ? Idle : WhiteSample;
+  pendingStartAt=0;
+  pendingCheckpoint=false;
+  wipeOnCal=false;
+  pinMode(safeJumperPin,INPUT_PULLUP);
+  pinMode(exploreJumperPin,INPUT_PULLUP);
   lastTick=millis();
   statusLit=false;
   digitalWrite(status,LOW);
@@ -490,11 +689,11 @@ void loop() {
   lastTick=now;
   bool wasMoving=moving();
   handleButton(now);
-  bool light=false;
-  if (state==WhiteSample) light=now%1000<140;
-  if (state==BlackSample) light=now%1000<140 || (now%1000>=280 && now%1000<420);
-  if (state==Fault) light=now%200<100;
-  if (state==Idle || state==Finished) light=true;
+  // Start once the hand is clear; a checkpoint tap waits out the double-tap window.
+  if (pendingStartAt && !rawButton &&
+      now-pendingStartAt>=(pendingCheckpoint ? uint32_t(doubleTapMs) : uint32_t(startDelayMs)))
+    startRun(now);
+  bool light=statusLight(now);
   if (light!=statusLit) { statusLit=light; digitalWrite(status,light); }
   if (wasMoving && moving()) tick(now,elapsed);
 }

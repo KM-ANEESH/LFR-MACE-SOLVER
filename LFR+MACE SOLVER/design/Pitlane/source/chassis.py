@@ -1,8 +1,8 @@
 """Parametric Pitlane chassis and assembly. +Y forward, origin at the axle on the floor."""
 from dataclasses import dataclass
 from math import cos, pi, sin
-from geometry import (box, circle, cone, cut, cylinder, group, move, outline,
-                      plate, rect, rod, rotate, slot, tube, unite)
+from geometry import (box, circle, common, cone, cut, cylinder, group, move, outline,
+                      plate, rect, rod, rotate, slot, sphere, tube, unite)
 
 # Updated from user's physical ruler measurements (Dec 2026):
 # - 43.5 mm N20 treaded wheels (up to 18.5 mm width)
@@ -143,7 +143,10 @@ def sled():
 
 def skid():
     # Height spans from floor Z=0 up to DECK_Z=29.0 mm (calibrated for 43.5 mm wheels).
-    s = unite(cone(0,SKID_Y,0,1.35,3.7,2.0),cone(0,SKID_Y,2,3.7,4.0,2),
+    # A 4 mm-radius dome (not a point) carries the pack weight so it cannot mark the
+    # vinyl (marking the arena disqualifies). Polish it or add PTFE tape after printing.
+    dome = common(sphere(0,SKID_Y,4,4),cylinder(0,SKID_Y,0,4,4))
+    s = unite(dome,
               cylinder(0,SKID_Y,4,4,DECK_Z-6.0),cone(0,SKID_Y,DECK_Z-2.0,4,5.1,2))
     return cut(s,cylinder(0,SKID_Y,DECK_Z-9.6,1.25,10))
 
